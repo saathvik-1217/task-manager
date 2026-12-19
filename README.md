@@ -53,6 +53,12 @@ npm test
 
 # End-to-end smoke test (both servers must be running; from the project root)
 python scripts/smoke_test.py
+
+# Playwright: UI, integration and API tests (from e2e/; first time: npm install && npx playwright install chromium)
+npm test
+
+# Performance test (from the project root, after installing backend/requirements-dev.txt)
+backend/venv/bin/python performance/run.py 50 60s
 ```
 
 ## API overview
@@ -77,5 +83,7 @@ task-manager/
 ├── backend/    FastAPI app, models, routers, seed script, pytest tests
 ├── frontend/   React app (pages, components, Vitest tests)
 ├── scripts/    smoke_test.py (end-to-end test against live servers)
+├── e2e/        Playwright UI, integration and API tests
+├── performance/ Locust load test
 ├── GUIDE.md, TEST_REPORT.md, AI_USAGE_LOG.md
 ```

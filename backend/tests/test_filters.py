@@ -43,3 +43,10 @@ def test_no_results(client, auth_headers, tasks):
 def test_invalid_filter_value(client, auth_headers):
     assert client.get("/tasks", params={"status": "Done"}, headers=auth_headers).status_code == 422
     assert client.get("/tasks", params={"priority": "Urgent"}, headers=auth_headers).status_code == 422
+
+
+def test_search_wildcards_are_literal(client, auth_headers, make_task):
+    make_task(title="100% done")
+    make_task(title="plain task")
+    assert titles(client.get("/tasks", params={"search": "%"}, headers=auth_headers)) == ["100% done"]
+    assert client.get("/tasks", params={"search": "_"}, headers=auth_headers).json() == []

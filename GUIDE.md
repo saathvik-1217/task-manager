@@ -176,6 +176,8 @@ Tests use a fresh **in-memory** database (see `tests/conftest.py`), so your real
 | `tests/test_tasks.py` | Create, list, get, update, partial update, complete, delete, 404s, validation (empty title, bad priority/status/date), `updated_at` changes |
 | `tests/test_isolation.py` | User B cannot view/edit/complete/delete user A's tasks and does not see them in list or stats |
 | `tests/test_filters.py` | Case-insensitive partial search, status filter, priority filter, all combined, no results, invalid filter values |
+| `tests/unit/test_unit_auth.py` | Unit tests: hashing, token creation, token rejection (database mocked) |
+| `tests/unit/test_unit_schemas.py` | Unit tests: user and task validation rules |
 | `tests/test_stats.py` | Counts are correct and update after create/edit/complete/delete |
 
 ### Frontend (Vitest + React Testing Library)
@@ -200,6 +202,38 @@ Start both servers (section 1), then from the project root:
 backend/venv/bin/python scripts/smoke_test.py      # Windows: backend\venv\Scripts\python scripts\smoke_test.py
 ```
 It prints PASS/FAIL for each step: docs and frontend load, demo login, register, login, create, search, filter, complete, stats, another user blocked, delete, unauthenticated request rejected. It creates a few throwaway `smoke_...`/`intruder_...` users in `tasks.db`. That is harmless.
+
+### Playwright (UI, integration and backend API)
+One-time setup:
+```bash
+cd e2e
+npm install
+npx playwright install chromium
+```
+The backend venv from section 1 must exist. Then:
+```bash
+npm test                   # all three groups
+npm run test:ui            # frontend only, backend faked
+npm run test:integration   # real frontend + real backend
+npm run test:api           # backend API only
+npx playwright show-report # open the HTML report
+```
+Playwright starts its own servers on ports **8100** and **5174** with a temporary database, so your app and `tasks.db` are not touched.
+
+| File | Covers |
+|------|--------|
+| `e2e/tests/ui/ui.spec.js` | Login/register validation, protected route, task create/edit/complete/delete, confirmation, search/filter parameters, phone layout |
+| `e2e/tests/integration/app.spec.js` | Register/login/logout, saving to the database, search and filters, user isolation, invalid token |
+| `e2e/tests/api/api.spec.js` | Every endpoint, status codes, validation, ownership, null fields, wildcard search |
+
+### Performance test (Locust)
+```bash
+cd task-manager
+backend/venv/bin/pip install -r backend/requirements-dev.txt
+backend/venv/bin/python performance/run.py 50 60s     # users, duration
+# Windows: backend\venv\Scripts\pip and backend\venv\Scripts\python
+```
+It starts its own backend on port **8200** with a temporary database. It passes if at most 1% of requests fail and 95% finish within 1000 ms.
 
 ## 9. Common problems and fixes
 

@@ -1,6 +1,8 @@
 """Create, read, update, delete and validation of tasks."""
 import time
 
+import pytest
+
 
 def test_create_task(client, auth_headers):
     body = {"title": "Write report", "description": "Q4", "priority": "High",
@@ -119,3 +121,9 @@ def test_invalid_date_rejected(client, auth_headers):
 
 def test_health_endpoint(client):
     assert client.get("/").json()["status"] == "ok"
+
+
+@pytest.mark.parametrize("field", ["priority", "status"])
+def test_null_priority_or_status_rejected_on_update(client, auth_headers, make_task, field):
+    task = make_task()
+    assert client.put(f"/tasks/{task['id']}", json={field: None}, headers=auth_headers).status_code == 400

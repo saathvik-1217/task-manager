@@ -14,3 +14,4 @@
 | 2026-12-18 | Frontend tests | 6 Vitest files, 34 tests with mocked API | Fixed one test that fired the logout event before a realistic network delay |
 | 2026-12-18 | Smoke test + manual checks | `scripts/smoke_test.py`; started both servers; checked /docs, frontend, demo login, CORS | 13/13 PASS |
 | 2026-12-18 | Documentation | README.md, GUIDE.md, TEST_REPORT.md (from real output), this log | Read through for accuracy against the code |
+| 2026-12-19 | Add the missing test types | Backend unit tests, Playwright UI/integration/API tests, Locust load test (Claude Sonnet 5.5) | Fixed two bugs the tests found (null priority/status crash, search wildcards); re-ran all suites |

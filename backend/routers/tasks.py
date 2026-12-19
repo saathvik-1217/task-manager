@@ -2,6 +2,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from auth import get_current_user
@@ -31,7 +32,8 @@ def list_tasks(
 ):
     query = db.query(Task).filter(Task.owner_id == user.id)
     if search:
-        query = query.filter(Task.title.ilike(f"%{search.strip()}%"))
+        # autoescape makes % and _ match literally instead of acting as wildcards.
+        query = query.filter(func.lower(Task.title).contains(search.strip().lower(), autoescape=True))
     if status_filter:
         query = query.filter(Task.status == status_filter.value)
     if priority:
@@ -77,8 +79,8 @@ def update_task(
 ):
     task = get_own_task(task_id, db, user)
     for field, value in data.model_dump(exclude_unset=True).items():
-        if field == "title" and value is None:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Title cannot be empty")
+        if field in ("title", "priority", "status") and value is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field.capitalize()} cannot be empty")
         if hasattr(value, "value"):  # enums -> plain strings
             value = value.value
         setattr(task, field, value)

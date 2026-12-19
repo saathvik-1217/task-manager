@@ -1,6 +1,6 @@
 # Test Report
 
-**Date:** 2026-12-18
+**Date:** 2026-12-19
 **Environment:** macOS (arm64), Python 3.13.9, Node.js v22.24.0, npm 10.9.9
 
 All results below are copied from real command output from this run.
@@ -9,9 +9,13 @@ All results below are copied from real command output from this run.
 
 | Suite | Command | Passed | Failed | Notes |
 |-------|---------|--------|--------|-------|
-| Backend (pytest) | `cd backend && pytest --cov=. --cov-report=term-missing` | 48 | 0 | Coverage **98%** (target 85%) |
+| Backend (pytest) | `cd backend && pytest --cov=. --cov-report=term-missing` | 76 | 0 | 25 unit + 51 API-level. Coverage **98%** |
 | Frontend (Vitest) | `cd frontend && npx vitest run` | 34 | 0 | 6 test files |
 | Smoke test (live servers) | `python scripts/smoke_test.py` | 13 | 0 | Run against uvicorn :8000 and Vite :5173 |
+| Playwright frontend | `cd e2e && npm run test:ui` | 10 | 0 | Backend faked |
+| Playwright integration | `cd e2e && npm run test:integration` | 6 | 0 | Real frontend + backend |
+| Playwright backend API | `cd e2e && npm run test:api` | 8 | 0 | Real backend |
+| Performance (Locust) | `python performance/run.py 50 60s` | ✅ | – | 2333 requests, 0.00% failed, p95 25 ms |
 | Production build | `cd frontend && npm run build` | ✅ | – | Built with no errors |
 
 ## Manual checks
@@ -36,15 +40,43 @@ main.py                  16      0   100%
 models.py                26      0   100%
 routers/__init__.py       0      0   100%
 routers/auth.py          28      0   100%
-routers/tasks.py         62      0   100%
-schemas.py               80      1    99%   35
+routers/tasks.py         63      0   100%
+schemas.py               80      0   100%
 ---------------------------------------------------
-TOTAL                   263      5    98%
+TOTAL                   264      4    98%
 ```
 
 The uncovered lines are the real `get_db()` (tests replace it with a test database) and one error branch inside the username validator.
 
 Warning seen (does not affect results): `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated`.
+
+## Bugs found by the new tests (both fixed)
+
+| Bug | Before | After |
+|-----|--------|-------|
+| `priority: null` or `status: null` on update | 500 server error | 400 with a message |
+| Searching `%` or `_` | Acted as wildcards, returned unrelated tasks | Matched literally |
+
+## Performance results
+
+50 simulated users for 60 seconds, on one laptop with the load generator and server together. These numbers do not predict behaviour on a real server.
+
+```
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+POST     /auth/login                                                                       50     0(0.00%) |    235     213     261    240 |    0.85        0.00
+POST     /auth/register                                                                    50     0(0.00%) |    263     242     286    260 |    0.85        0.00
+GET      /tasks                                                                           791     0(0.00%) |      5       1      33      5 |   13.50        0.00
+POST     /tasks                                                                           347     0(0.00%) |      8       1      46      8 |    5.92        0.00
+GET      /tasks/stats                                                                     487     0(0.00%) |      6       1      30      6 |    8.31        0.00
+DELETE   /tasks/{id}                                                                      140     0(0.00%) |      7       2      27      7 |    2.39        0.00
+PUT      /tasks/{id}                                                                      133     0(0.00%) |      7       1      16      8 |    2.27        0.00
+GET      /tasks?search&priority                                                           335     0(0.00%) |      5       1      28      6 |    5.72        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                      2333     0(0.00%) |     16       1     286      6 |   39.83        0.00
+
+PERFORMANCE PASS: 2333 requests, 0.00% failed, p95 25 ms (limits: 1%, 1000 ms)
+```
 
 ## Smoke test output
 
@@ -151,3 +183,57 @@ Warning seen (does not affect results): `StarletteDeprecationWarning: Using http
 | TaskModal › creates a task with the form values | Correct payload sent |
 | TaskModal › edits an existing task with pre-filled values | Edit flow |
 | TaskModal › shows API errors inside the modal | Server validation error displayed |
+
+## Added tests
+
+| Test | Purpose |
+|------|---------|
+| test_unit_auth::test_bad_tokens_are_rejected[eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.T0a5KtMR8aX1A0nQG43dOR9mPlSv--Bd0AYjImyihDo] | Unit test |
+| test_unit_auth::test_bad_tokens_are_rejected[garbage] | Unit test |
+| test_unit_auth::test_bad_tokens_are_rejected[token2] | Unit test |
+| test_unit_auth::test_bad_tokens_are_rejected[token3] | Unit test |
+| test_unit_auth::test_current_user_is_loaded_from_token | Unit test |
+| test_unit_auth::test_hash_is_not_plain_text_and_is_salted | Unit test |
+| test_unit_auth::test_token_contains_user_id_and_future_expiry | Unit test |
+| test_unit_auth::test_verify_password | Unit test |
+| test_unit_schemas::test_invalid_task_fields[fields0] | Unit test |
+| test_unit_schemas::test_invalid_task_fields[fields1] | Unit test |
+| test_unit_schemas::test_invalid_task_fields[fields2] | Unit test |
+| test_unit_schemas::test_invalid_task_fields[fields3] | Unit test |
+| test_unit_schemas::test_invalid_task_fields[fields4] | Unit test |
+| test_unit_schemas::test_invalid_user_fields[email-nope] | Unit test |
+| test_unit_schemas::test_invalid_user_fields[password-1234567890] | Unit test |
+| test_unit_schemas::test_invalid_user_fields[password-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1] | Unit test |
+| test_unit_schemas::test_invalid_user_fields[password-lettersonly] | Unit test |
+| test_unit_schemas::test_invalid_user_fields[password-short1] | Unit test |
+| test_unit_schemas::test_invalid_user_fields[username-ab] | Unit test |
+| test_unit_schemas::test_task_date_is_parsed | Unit test |
+| test_unit_schemas::test_task_defaults_and_title_trimmed | Unit test |
+| test_unit_schemas::test_update_only_reports_sent_fields | Unit test |
+| test_unit_schemas::test_valid_user_and_username_is_trimmed | Unit test |
+| test_tasks::test_null_priority_or_status_rejected_on_update (2 cases) | Regression: null no longer crashes |
+| test_filters::test_search_wildcards_are_literal | Regression: % and _ are literal |
+| Playwright api › another user gets 404 | api test |
+| Playwright api › health check and Swagger docs | api test |
+| Playwright api › invalid input gets 422 | api test |
+| Playwright api › register, login and current user | api test |
+| Playwright api › requests without a valid token get 401 | api test |
+| Playwright api › search treats % and _ as normal characters | api test |
+| Playwright api › setting priority or status to null is rejected, not a crash | api test |
+| Playwright api › task endpoints | api test |
+| Playwright integration › an invalid token sends the user back to login | integration test |
+| Playwright integration › duplicate email shows the backend error | integration test |
+| Playwright integration › one user never sees another user's tasks | integration test |
+| Playwright integration › register, log out and log back in | integration test |
+| Playwright integration › search and filters return real results | integration test |
+| Playwright integration › task changes are saved in the database | integration test |
+| Playwright ui › cancelling a delete keeps the task | ui test |
+| Playwright ui › create, edit, complete and delete from the UI | ui test |
+| Playwright ui › dashboard shows tasks and counts | ui test |
+| Playwright ui › layout fits a phone screen | ui test |
+| Playwright ui › login form validates empty fields | ui test |
+| Playwright ui › login shows the server error | ui test |
+| Playwright ui › modal requires a title | ui test |
+| Playwright ui › protected page redirects to login | ui test |
+| Playwright ui › register form checks that passwords match | ui test |
+| Playwright ui › search and filters are sent to the API | ui test |
