@@ -3,6 +3,7 @@ import os
 
 # Must be set before the app is imported so the real tasks.db is never touched.
 os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["SECRET_KEY"] = "unit-test-only-secret"
 
 import pytest
 from fastapi.testclient import TestClient

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useAuth } from '../AuthContext'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -24,23 +24,31 @@ export default function Dashboard() {
     return () => clearTimeout(timer)
   }, [filters.search])
 
+  // Only the newest request may update the page; slower, older responses are ignored.
+  const lastRequest = useRef(0)
   const load = useCallback(async () => {
+    const request = ++lastRequest.current
+    const isLatest = () => request === lastRequest.current
     setError('')
     try {
       const [taskData, statsData] = await Promise.all([
         api.getTasks({ search, status: filters.status, priority: filters.priority }),
         api.getStats(),
       ])
+      if (!isLatest()) return
       setTasks(taskData)
       setStats(statsData)
     } catch (err) {
-      setError(err.message)
+      if (isLatest()) setError(err.message)
     } finally {
-      setLoading(false)
+      if (isLatest()) setLoading(false)
     }
   }, [search, filters.status, filters.priority])
 
+  // Lets actions reload with the current filters, even if they changed while the action ran.
+  const latestLoad = useRef(load)
   useEffect(() => {
+    latestLoad.current = load
     load()
   }, [load])
 
@@ -48,7 +56,7 @@ export default function Dashboard() {
   const run = async (action) => {
     try {
       await action()
-      await load()
+      await latestLoad.current()
     } catch (err) {
       setError(err.message)
     }
@@ -58,7 +66,7 @@ export default function Dashboard() {
     if (editing.id) await api.updateTask(editing.id, data)
     else await api.createTask(data)
     setEditing(null)
-    await load()
+    await latestLoad.current()
   }
 
   const handleDelete = () => {

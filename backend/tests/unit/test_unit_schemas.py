@@ -24,6 +24,8 @@ def test_valid_user_and_username_is_trimmed():
     ("password", "lettersonly"),
     ("password", "1234567890"),
     ("password", "a1" * 40),
+    ("password", "é" * 40 + "abc1"),  # 44 characters but 84 bytes
+    ("password", "Secret\x00123"),
 ])
 def test_invalid_user_fields(field, value):
     with pytest.raises(ValidationError):

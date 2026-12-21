@@ -1,5 +1,9 @@
 """Unit tests for password and token helpers (no HTTP, no real database)."""
+import os
+import subprocess
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -49,3 +53,13 @@ def test_bad_tokens_are_rejected(token):
     with pytest.raises(HTTPException) as error:
         auth.get_current_user(bearer(token), MagicMock())
     assert error.value.status_code == 401
+
+
+@pytest.mark.parametrize("key", ["", "change-me"])
+def test_app_refuses_to_start_without_a_real_secret_key(key):
+    result = subprocess.run(
+        [sys.executable, "-c", "import auth"],
+        cwd=Path(auth.__file__).parent, env={**os.environ, "SECRET_KEY": key}, capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert "Set SECRET_KEY" in result.stderr

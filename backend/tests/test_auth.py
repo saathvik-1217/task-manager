@@ -1,4 +1,10 @@
 """Registration, login and token checks."""
+from unittest.mock import patch
+
+import pytest
+from sqlalchemy.orm import Query
+
+import routers.auth
 from auth import create_access_token
 
 NEW_USER = {"email": "new@example.com", "username": "newuser", "password": "Secret123"}
@@ -110,3 +116,31 @@ def test_token_for_deleted_user(client):
     token = create_access_token(9999)
     res = client.get("/tasks", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 401
+
+
+def test_register_duplicate_username_is_case_insensitive(client):
+    client.post("/auth/register", json=NEW_USER)
+    res = client.post("/auth/register", json={**NEW_USER, "email": "other@example.com", "username": "NewUser"})
+    assert res.status_code == 409
+
+
+def test_register_race_returns_409(client):
+    client.post("/auth/register", json=NEW_USER)
+    # Both requests passed the "already exists" checks before either one saved.
+    with patch.object(Query, "first", return_value=None):
+        res = client.post("/auth/register", json=NEW_USER)
+    assert res.status_code == 409
+
+
+@pytest.mark.parametrize("password", ["x" * 5000, "Secret\x00123"])
+def test_login_with_unusable_password_is_401(client, password):
+    client.post("/auth/register", json=NEW_USER)
+    for email in (NEW_USER["email"], "ghost@example.com"):
+        assert client.post("/auth/login", json={"email": email, "password": password}).status_code == 401
+
+
+def test_login_checks_a_hash_even_for_unknown_email(client):
+    with patch.object(routers.auth, "verify_password", return_value=True) as verify:
+        res = client.post("/auth/login", json={"email": "ghost@example.com", "password": "Secret123"})
+    assert res.status_code == 401
+    verify.assert_called_once_with("Secret123", routers.auth.DUMMY_HASH)
