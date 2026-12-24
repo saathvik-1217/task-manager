@@ -38,6 +38,11 @@ class UserCreate(BaseModel):
     @field_validator("password")
     @classmethod
     def password_strong(cls, value: str) -> str:
+        # bcrypt ignores everything after 72 bytes, and accented letters or emoji use several bytes each.
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password is too long (maximum 72 bytes)")
+        if "\0" in value:
+            raise ValueError("Password contains an invalid character")
         if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
             raise ValueError("Password must contain at least one letter and one number")
         return value
@@ -65,6 +70,9 @@ class Token(BaseModel):
 
 # ---------- Tasks ----------
 
+MAX_DESCRIPTION = 10_000
+
+
 def _clean_title(value: Optional[str]) -> Optional[str]:
     if value is None:
         return value
@@ -76,7 +84,7 @@ def _clean_title(value: Optional[str]) -> Optional[str]:
 
 class TaskCreate(BaseModel):
     title: str = Field(max_length=200)
-    description: Optional[str] = ""
+    description: Optional[str] = Field(default="", max_length=MAX_DESCRIPTION)
     priority: Priority = Priority.medium
     status: Status = Status.todo
     due_date: Optional[date] = None
@@ -87,7 +95,7 @@ class TaskCreate(BaseModel):
 class TaskUpdate(BaseModel):
     """All fields optional: only the fields sent are changed."""
     title: Optional[str] = Field(default=None, max_length=200)
-    description: Optional[str] = None
+    description: Optional[str] = Field(default=None, max_length=MAX_DESCRIPTION)
     priority: Optional[Priority] = None
     status: Optional[Status] = None
     due_date: Optional[date] = None

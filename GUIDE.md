@@ -68,7 +68,7 @@ npm run dev
 ### `backend/.env`
 | Variable | Example | Meaning |
 |----------|---------|---------|
-| `SECRET_KEY` | 64 hex characters | Signs JWT tokens. Anyone with it can forge logins, so keep it secret. |
+| `SECRET_KEY` | 64 hex characters | Signs JWT tokens. Anyone with it can forge logins, so keep it secret. The backend won't start while it is missing or still `change-me`. |
 | `ALGORITHM` | `HS256` | JWT signing algorithm. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | How long a login lasts before you must log in again. |
 | `DATABASE_URL` | `sqlite:///./tasks.db` | Where the database lives (relative to `backend/`). |

@@ -12,10 +12,14 @@ from schemas import Priority, Stats, Status, TaskCreate, TaskOut, TaskUpdate
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
+MAX_ID = 2**63 - 1  # largest integer the database can store
+
 
 def get_own_task(task_id: int, db: Session, user: User) -> Task:
     """Find a task that belongs to this user. Other users' tasks look like 'not found'."""
-    task = db.query(Task).filter(Task.id == task_id, Task.owner_id == user.id).first()
+    task = None
+    if 0 < task_id <= MAX_ID:
+        task = db.query(Task).filter(Task.id == task_id, Task.owner_id == user.id).first()
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
     return task

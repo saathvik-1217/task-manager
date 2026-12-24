@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { api } from '../api'
@@ -95,5 +95,35 @@ describe('Dashboard', () => {
     await userEvent.click(screen.getByLabelText('Delete Buy milk'))
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /yes, delete/i }))
     expect(api.deleteTask).toHaveBeenCalledWith(1)
+  })
+
+  it('ignores a slow response for old filters', async () => {
+    await openDashboard()
+    let finishSlow
+    api.getTasks.mockImplementation(({ status }) =>
+      status === 'To Do'
+        ? new Promise((resolve) => { finishSlow = () => resolve([sampleTasks[0]]) })
+        : Promise.resolve([sampleTasks[2]]))
+
+    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'To Do')
+    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'Completed')
+    await waitFor(() => expect(screen.queryByText('Buy milk')).not.toBeInTheDocument())
+
+    await act(async () => finishSlow())
+    expect(screen.getByText('Read book')).toBeInTheDocument()
+    expect(screen.queryByText('Buy milk')).not.toBeInTheDocument()
+  })
+
+  it('reloads with the current filters after an action', async () => {
+    let finishAction
+    api.completeTask.mockReturnValue(new Promise((resolve) => { finishAction = resolve }))
+    await openDashboard()
+    await userEvent.click(screen.getByLabelText('Mark Buy milk complete'))
+    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'Completed')
+    const callsBefore = api.getTasks.mock.calls.length
+
+    await act(async () => finishAction({}))
+    expect(api.getTasks).toHaveBeenCalledTimes(callsBefore + 1)
+    expect(api.getTasks).toHaveBeenLastCalledWith({ search: '', status: 'Completed', priority: '' })
   })
 })

@@ -127,3 +127,15 @@ def test_health_endpoint(client):
 def test_null_priority_or_status_rejected_on_update(client, auth_headers, make_task, field):
     task = make_task()
     assert client.put(f"/tasks/{task['id']}", json={field: None}, headers=auth_headers).status_code == 400
+
+
+@pytest.mark.parametrize("task_id", [2**63, -(2**70), 10**30])
+def test_out_of_range_id_returns_404(client, auth_headers, task_id):
+    assert client.get(f"/tasks/{task_id}", headers=auth_headers).status_code == 404
+
+
+def test_description_length_limit(client, auth_headers, make_task):
+    task = make_task(description="x" * 10_000)
+    too_long = {"title": "x", "description": "x" * 10_001}
+    assert client.post("/tasks", json=too_long, headers=auth_headers).status_code == 422
+    assert client.put(f"/tasks/{task['id']}", json=too_long, headers=auth_headers).status_code == 422
