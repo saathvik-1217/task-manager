@@ -25,7 +25,12 @@ def seed():
     try:
         user = db.query(User).filter(User.email == DEMO_EMAIL).first()
         if user is None:
-            user = User(email=DEMO_EMAIL, username="demo", hashed_password=hash_password(DEMO_PASSWORD))
+            user = User(
+                email=DEMO_EMAIL,
+                username="demo",
+                username_key="demo",
+                hashed_password=hash_password(DEMO_PASSWORD),
+            )
             db.add(user)
             db.commit()
             db.refresh(user)

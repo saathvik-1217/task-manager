@@ -17,6 +17,9 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String(255), unique=True, index=True, nullable=False)
     username = Column(String(50), unique=True, index=True, nullable=False)
+    # Python casefold is computed at registration and stored so the database can
+    # enforce Unicode-aware, case-insensitive uniqueness under concurrent writes.
+    username_key = Column(String(150), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=utc_now)
 

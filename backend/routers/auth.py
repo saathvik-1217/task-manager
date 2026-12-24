@@ -1,6 +1,5 @@
 """Register, login and current-user endpoints."""
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -20,10 +19,16 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
     email = data.email.lower()
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Email is already registered")
-    if db.query(User).filter(func.lower(User.username) == data.username.lower()).first():
+    username_key = data.username.casefold()
+    if db.query(User).filter(User.username_key == username_key).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Username is already taken")
 
-    user = User(email=email, username=data.username, hashed_password=hash_password(data.password))
+    user = User(
+        email=email,
+        username=data.username,
+        username_key=username_key,
+        hashed_password=hash_password(data.password),
+    )
     db.add(user)
     try:
         db.commit()
